@@ -1,132 +1,162 @@
-import { lazy, memo, Suspense, useState } from "react";
+import { lazy, memo, Suspense } from "react";
 import "katex/dist/katex.min.css";
-import { CheckCircle2, XCircle, RotateCcw } from "lucide-react";
+import { Bookmark, CheckCircle2, Eye, RotateCcw, XCircle } from "lucide-react";
 import type { QBankQuestion } from "./types";
+import { REVEALED } from "./store";
+import { Badge, cn, FOCUS_RING, toneForType } from "./ui";
 
 /**
- * Ported from AmazeCC `components/custom/qbank/ExamQuestion.tsx`.
- * KaTeX is only loaded when a string actually contains a math delimiter.
+ * Ported from AmazeCC `components/custom/qbank/ExamQuestion.tsx`, made controlled
+ * so the course page can track a score, persist progress and drive quiz mode.
+ * KaTeX (~258 KB) is only requested when a string contains a math delimiter.
  */
 const KatexLatex = lazy(() => import("./Latex"));
-
 const MATH_RUN = /\$\$[^$]+\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^$\n]+\$/;
 
-function MathText({ value }: { value: string }) {
+export function MathText({ value }: { value: string }) {
   if (!MATH_RUN.test(value)) return <span className="whitespace-pre-wrap">{value}</span>;
   return (
-    <Suspense fallback={<>{value}</>}>
+    <Suspense fallback={<span className="whitespace-pre-wrap">{value}</span>}>
       <KatexLatex>{value}</KatexLatex>
     </Suspense>
   );
 }
 
 const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+export const isMcq = (q: QBankQuestion) => q.question_type === "MCQ" && !!q.options && Object.keys(q.options).length > 0;
+export const isCorrectOption = (q: QBankQuestion, key: string) => norm(key) === norm(q.correct_answer);
 
-function ExamQuestionBase({ question, index }: { question: QBankQuestion; index: number }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const isCorrect = (opt: string) => norm(opt) === norm(question.correct_answer);
+interface Props {
+  question: QBankQuestion;
+  index: number;
+  answer?: string;
+  onAnswer: (id: string, value: string) => void;
+  onReset: (id: string) => void;
+  bookmarked: boolean;
+  onToggleBookmark: (q: QBankQuestion) => void;
+  paperTitle?: string;
+  /** Quiz mode: show keyboard hints on the options. */
+  keyboardHints?: boolean;
+}
+
+function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmarked, onToggleBookmark, paperTitle, keyboardHints }: Props) {
+  const id = question.question_id;
+  const mcq = isMcq(question);
   const image = question.image_url || question.diagram_url;
-  const isMcq = question.question_type === "MCQ" && question.options && Object.keys(question.options).length > 0;
+  const answeredCorrect = mcq && answer ? isCorrectOption(question, answer) : null;
 
   return (
-    <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <article
+      className={cn(
+        "rounded-[24px] border card-surface p-4 shadow-xs transition-colors sm:p-5",
+        answeredCorrect === true ? "border-emerald-500/40" : answeredCorrect === false ? "border-red-500/40" : "border-border-strong dark:border-border-muted",
+      )}
+    >
       <header className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-md bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
-            Q{index + 1}
-          </span>
-          {question.question_type && (
-            <span className="rounded-md bg-violet-50 px-2 py-1 text-xs font-medium text-violet-600 dark:bg-violet-900/30 dark:text-violet-300">
-              {question.question_type}
-            </span>
-          )}
-          {question.topic_name && (
-            <span className="rounded-md bg-zinc-100 px-2 py-1 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-              {question.topic_name}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-lg bg-accent/10 px-2.5 py-1 text-xs font-black text-accent-ink">Q{index + 1}</span>
+          {question.question_type && <Badge tone={mcq ? "accent" : "zinc"}>{question.question_type}</Badge>}
           {question.source_type && (
-            <span className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-900/30 dark:text-emerald-300">
-              {question.source_type} • {question.exam_semester} {question.exam_year}
-            </span>
+            <Badge tone={toneForType(question.source_type)}>
+              {question.source_type} · {question.exam_semester} {question.exam_year}
+            </Badge>
           )}
+          {question.topic_name && <span className="rounded-md bg-surface-tertiary px-2 py-0.5 text-[11px] font-semibold text-text-secondary dark:bg-surface dark:text-text-muted">{question.topic_name}</span>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {selected && (
-            <button
-              onClick={() => setSelected(null)}
-              className="rounded-md p-1.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
-              title="Reset"
-              aria-label="Reset answer"
-            >
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="mr-1 text-xs font-bold text-text-muted">{question.marks ? `${question.marks}M` : "—"}</span>
+          {answer && (
+            <button type="button" onClick={() => onReset(id)} className={cn("rounded-lg p-1.5 text-text-muted hover:bg-surface-tertiary hover:text-text-heading", FOCUS_RING)} title="Try again" aria-label="Try again">
               <RotateCcw className="h-4 w-4" />
             </button>
           )}
-          <span className="text-sm font-semibold text-zinc-500">[{question.marks || "?"} Marks]</span>
+          <button
+            type="button"
+            onClick={() => onToggleBookmark(question)}
+            className={cn("rounded-lg p-1.5 hover:bg-surface-tertiary", FOCUS_RING, bookmarked ? "text-accent-ink" : "text-text-muted hover:text-text-heading")}
+            title={bookmarked ? "Remove bookmark" : "Bookmark"}
+            aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
+            aria-pressed={bookmarked}
+          >
+            <Bookmark className={cn("h-4 w-4", bookmarked && "fill-current")} />
+          </button>
         </div>
       </header>
 
-      <div className="mb-5 overflow-x-auto text-base leading-relaxed text-zinc-800 dark:text-zinc-200">
+      <div className="mb-5 overflow-x-auto text-[15px] font-medium leading-relaxed text-text-heading sm:text-base">
         <MathText value={question.question_text || ""} />
       </div>
 
       {image && (
-        <div className="mb-5 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
-          <img loading="lazy" decoding="async" src={image} alt={`Question ${index + 1}`} className="h-auto max-w-full object-contain" />
-        </div>
+        <a href={image} target="_blank" rel="noopener noreferrer" className="mb-5 block overflow-hidden rounded-2xl border border-border-muted bg-surface-secondary">
+          <img loading="lazy" decoding="async" src={image} alt={`Diagram for question ${index + 1}`} className="mx-auto h-auto max-h-[420px] max-w-full object-contain" />
+        </a>
       )}
 
-      {isMcq && (
-        <div className="space-y-2.5">
-          {Object.entries(question.options!).map(([key, value]) => {
-            const correct = isCorrect(key);
-            const wrong = selected === key && !correct;
-            let cls = "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800";
-            if (selected) {
-              if (correct) cls = "border-green-500 bg-green-50 dark:bg-green-900/20";
-              else if (wrong) cls = "border-red-500 bg-red-50 dark:bg-red-900/20";
-              else cls = "border-zinc-200 opacity-40 dark:border-zinc-800";
+      {mcq && (
+        <div className="space-y-2" role="radiogroup" aria-label={`Options for question ${index + 1}`}>
+          {Object.entries(question.options!).map(([key, value], i) => {
+            const correct = isCorrectOption(question, key);
+            const picked = answer === key;
+            let cls = "border-border-muted hover:border-accent/40 hover:bg-accent/5";
+            if (answer) {
+              if (correct) cls = "border-emerald-500/60 bg-emerald-500/10";
+              else if (picked) cls = "border-red-500/60 bg-red-500/10";
+              else cls = "border-border-muted opacity-50";
             }
             return (
               <button
                 key={key}
-                disabled={!!selected}
-                onClick={() => setSelected(key)}
-                className={`flex w-full items-center rounded-lg border p-3 text-left transition-all active:scale-[0.99] ${cls}`}
+                type="button"
+                role="radio"
+                aria-checked={picked}
+                disabled={!!answer}
+                onClick={() => onAnswer(id, key)}
+                className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all active:scale-[0.99] disabled:cursor-default", FOCUS_RING, cls)}
               >
-                <span className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                <span
+                  className={cn(
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-sm font-black uppercase",
+                    answer && correct ? "bg-emerald-500 text-white" : answer && picked ? "bg-red-500 text-white" : "bg-surface-tertiary text-text-secondary dark:bg-surface",
+                  )}
+                >
                   {key}
                 </span>
-                <span className="grow overflow-x-auto text-sm text-zinc-700 dark:text-zinc-300">
+                <span className="grow overflow-x-auto text-sm font-medium text-text-primary">
                   <MathText value={value || ""} />
                 </span>
-                {selected && correct && <CheckCircle2 className="ml-2 h-5 w-5 shrink-0 text-green-500" />}
-                {wrong && <XCircle className="ml-2 h-5 w-5 shrink-0 text-red-500" />}
+                {keyboardHints && !answer && <kbd className="hidden rounded-md border border-border-muted px-1.5 font-mono text-[10px] text-text-muted sm:inline">{i + 1}</kbd>}
+                {answer && correct && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />}
+                {answer && picked && !correct && <XCircle className="h-5 w-5 shrink-0 text-red-500" />}
               </button>
             );
           })}
+          {mcq && answer && !question.correct_answer && <p className="px-1 pt-1 text-xs text-text-muted">No answer key for this question yet.</p>}
         </div>
       )}
 
-      {!isMcq && question.correct_answer && (
-        <div className="mt-4">
-          {!selected ? (
+      {!mcq && question.correct_answer && (
+        <div className="mt-2">
+          {answer !== REVEALED ? (
             <button
-              onClick={() => setSelected("SHOW_ANSWER")}
-              className="min-h-11 rounded-lg border border-zinc-200 bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-200 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              type="button"
+              onClick={() => onAnswer(id, REVEALED)}
+              className={cn("inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-muted bg-surface-tertiary px-4 py-2 text-sm font-bold text-text-primary hover:bg-surface-hover dark:bg-surface", FOCUS_RING)}
             >
-              Show Answer / Hints
+              <Eye className="h-4 w-4" /> Show answer
             </button>
           ) : (
-            <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800/50 dark:bg-green-900/20">
-              <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-green-700 dark:text-green-400">Answer:</h4>
-              <div className="text-sm font-medium text-zinc-800 dark:text-white">
+            <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+              <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Answer</h4>
+              <div className="text-sm font-medium text-text-heading">
                 <MathText value={question.correct_answer} />
               </div>
             </div>
           )}
         </div>
       )}
+
+      {paperTitle && <p className="mt-4 truncate border-t border-border-muted pt-3 text-[11px] font-medium text-text-muted">From: {paperTitle}</p>}
     </article>
   );
 }

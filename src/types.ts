@@ -16,6 +16,10 @@ export interface QBankPaper {
 
 export interface QBankQuestion {
   question_id: string;
+  source_id?: string;
+  question_number?: string | number | null;
+  /** Set on bookmarked copies so the Saved view can group by course. */
+  course_code?: string;
   question_text: string;
   question_type: "MCQ" | "Descriptive" | string;
   options?: Record<string, string> | null;

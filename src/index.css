@@ -1,6 +1,192 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
 
-html { color-scheme: light; }
-html.dark { color-scheme: dark; }
-body { @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/*
+ * AmazeCC theme tokens.
+ * Base palette vendored from @amazecontinuityprojects/amazeui (ISC) `dist/tailwind.css`,
+ * plus the AmazeCC app overrides from `src/app/globals.css` (zinc→neutral chain,
+ * strengthened border steps, `.card-surface`). Accent palettes mirror
+ * `useAppAppearance.ts`: `--theme-accent` drives every accent utility here.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-outfit: "DM Sans", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-text-heading: var(--text-heading);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-disabled: var(--text-disabled);
+  --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-tertiary: var(--surface-tertiary);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover: var(--surface-hover);
+  --color-border-muted: var(--border-muted);
+  --color-border-strong: var(--border-strong);
+  --color-border: var(--border-strong);
+  --color-accent: var(--theme-accent);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+
+  --color-zinc-50: var(--neutral-50);
+  --color-zinc-100: var(--neutral-100);
+  --color-zinc-200: var(--neutral-200);
+  --color-zinc-300: var(--neutral-300);
+  --color-zinc-400: var(--neutral-400);
+  --color-zinc-500: var(--neutral-500);
+  --color-zinc-600: var(--neutral-600);
+  --color-zinc-700: var(--neutral-700);
+  --color-zinc-800: var(--neutral-800);
+  --color-zinc-900: var(--neutral-900);
+  --color-zinc-950: var(--neutral-950);
+}
+
+:root {
+  --theme-accent: #4f46e5;
+  --accent-ink: #4f46e5;
+  --background: oklch(0.982 0.004 247);
+  --foreground: oklch(0.205 0.023 255);
+  --text-heading: oklch(0.18 0.026 255);
+  --text-primary: oklch(0.25 0.024 255);
+  --text-secondary: oklch(0.42 0.023 255);
+  --text-muted: oklch(0.52 0.02 255);
+  --text-disabled: oklch(0.68 0.015 255);
+  --surface: oklch(1 0 0);
+  --surface-secondary: oklch(0.965 0.005 247);
+  --surface-tertiary: oklch(0.935 0.008 247);
+  --surface-raised: oklch(1 0 0);
+  --surface-hover: oklch(0.955 0.007 247);
+  --border-muted: oklch(0.88 0.008 247);
+  --border-strong: oklch(0.78 0.011 247);
+  --success: oklch(0.47 0.135 152);
+  --success-surface: oklch(0.95 0.035 152);
+  --warning: oklch(0.58 0.142 72);
+  --warning-surface: oklch(0.96 0.04 86);
+  --danger: oklch(0.52 0.2 27);
+  --danger-surface: oklch(0.95 0.035 27);
+  --neutral-50: var(--surface-secondary);
+  --neutral-100: var(--surface-tertiary);
+  --neutral-200: var(--border-muted);
+  --neutral-300: var(--border-strong);
+  --neutral-400: var(--text-muted);
+  --neutral-500: var(--text-secondary);
+  --neutral-600: var(--text-secondary);
+  --neutral-700: var(--text-primary);
+  --neutral-800: var(--text-heading);
+  --neutral-900: var(--text-heading);
+  --neutral-950: oklch(0.13 0.027 255);
+  color-scheme: light;
+}
+
+.dark {
+  --theme-accent: #6366f1;
+  --accent-ink: #818cf8;
+  --background: oklch(0.09 0.015 255);
+  --foreground: oklch(0.96 0.005 247);
+  --text-heading: oklch(0.985 0.003 247);
+  --text-primary: oklch(0.95 0.005 247);
+  --text-secondary: oklch(0.85 0.008 247);
+  --text-muted: oklch(0.72 0.01 247);
+  --text-disabled: oklch(0.55 0.01 247);
+  --surface: oklch(0.2 0 0);
+  --surface-secondary: oklch(0.25 0 0);
+  --surface-tertiary: oklch(0.28 0 0);
+  --surface-raised: oklch(0.23 0 0);
+  --surface-hover: oklch(0.27 0 0);
+  --border-muted: oklch(0.98 0.004 247 / 0.22);
+  --border-strong: oklch(0.98 0.004 247 / 0.36);
+  --success: oklch(0.74 0.18 152);
+  --success-surface: oklch(0.27 0.08 152 / 0.5);
+  --warning: oklch(0.8 0.16 78);
+  --warning-surface: oklch(0.32 0.09 78 / 0.5);
+  --danger: oklch(0.74 0.19 27);
+  --danger-surface: oklch(0.31 0.1 27 / 0.5);
+  --neutral-50: var(--text-heading);
+  --neutral-100: var(--text-primary);
+  --neutral-200: var(--text-secondary);
+  --neutral-300: var(--text-secondary);
+  --neutral-400: var(--text-muted);
+  --neutral-500: var(--text-muted);
+  --neutral-600: var(--border-strong);
+  --neutral-700: var(--surface-tertiary);
+  --neutral-800: var(--surface-secondary);
+  --neutral-900: var(--surface);
+  --neutral-950: var(--background);
+  color-scheme: dark;
+}
+
+/* Non-default palettes tint the neutral surfaces toward the accent (useAppAppearance.ts). */
+html[data-palette]:not([data-palette="default"]) {
+  --accent-ink: var(--theme-accent);
+  --background: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.982 0.004 247));
+  --surface-secondary: color-mix(in oklab, var(--theme-accent) 5%, oklch(0.965 0.005 247));
+  --surface-tertiary: color-mix(in oklab, var(--theme-accent) 7%, oklch(0.935 0.008 247));
+  --surface-hover: color-mix(in oklab, var(--theme-accent) 8%, oklch(0.955 0.007 247));
+  --border-muted: color-mix(in oklab, var(--theme-accent) 14%, oklch(0.88 0.008 247));
+  --border-strong: color-mix(in oklab, var(--theme-accent) 20%, oklch(0.78 0.011 247));
+}
+html.dark[data-palette]:not([data-palette="default"]) {
+  --accent-ink: color-mix(in oklab, var(--theme-accent) 75%, white);
+  --background: color-mix(in oklab, var(--theme-accent) 4%, oklch(0.1 0 0));
+  --surface: color-mix(in oklab, var(--theme-accent) 5%, oklch(0.2 0 0));
+  --surface-raised: color-mix(in oklab, var(--theme-accent) 5%, oklch(0.23 0 0));
+  --surface-secondary: color-mix(in oklab, var(--theme-accent) 6%, oklch(0.25 0 0));
+  --surface-tertiary: color-mix(in oklab, var(--theme-accent) 8%, oklch(0.28 0 0));
+  --surface-hover: color-mix(in oklab, var(--theme-accent) 9%, oklch(0.27 0 0));
+  --border-muted: color-mix(in oklab, var(--theme-accent) 18%, oklch(0.98 0.004 247 / 0.22));
+  --border-strong: color-mix(in oklab, var(--theme-accent) 24%, oklch(0.98 0.004 247 / 0.36));
+}
+
+@theme inline {
+  --color-accent-ink: var(--accent-ink);
+}
+
+@layer base {
+  * {
+    @apply border-border-muted;
+  }
+  body {
+    @apply bg-background text-foreground antialiased font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-outfit);
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--theme-accent) 25%, transparent);
+  }
+}
+
+.card-surface {
+  background-color: var(--surface);
+}
+.dark .card-surface {
+  background-color: var(--surface-secondary);
+}
+
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--text-muted) transparent; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-fade-up { animation: fade-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

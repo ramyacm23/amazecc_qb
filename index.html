@@ -2,13 +2,29 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Previous years CAT & FAT question papers and extracted questions, by course." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Previous years CAT & FAT question papers and practice questions for VIT courses." />
+    <meta name="theme-color" content="#f7f8fa" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..900&family=Geist:wght@400..900&family=Geist+Mono:wght@400;700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://hono.amazecc.com" crossorigin />
     <title>Question Bank</title>
     <script>
-      if (matchMedia("(prefers-color-scheme: dark)").matches && localStorage.theme !== "light" || localStorage.theme === "dark")
-        document.documentElement.classList.add("dark");
+      // Paint the saved theme before first render (no light flash in dark mode).
+      (function () {
+        try {
+          var m = JSON.parse(localStorage.getItem("qb:theme") || '"system"');
+          var p = JSON.parse(localStorage.getItem("qb:palette") || '"default"');
+          var dark = m === "dark" || (m === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+          var r = document.documentElement;
+          if (dark) r.classList.add("dark");
+          r.dataset.palette = p;
+          var accents = { forest: "#059669", rose: "#e11d48", amber: "#d97706", neonPink: "#ff2bd6" };
+          if (accents[p]) r.style.setProperty("--theme-accent", accents[p]);
+        } catch (e) {}
+      })();
     </script>
   </head>
   <body>
