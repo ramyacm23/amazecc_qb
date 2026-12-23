@@ -1,9 +1,10 @@
 import { lazy, memo, Suspense } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import "katex/dist/katex.min.css";
 import { Bookmark, CheckCircle2, Eye, RotateCcw, XCircle } from "lucide-react";
 import type { QBankQuestion } from "./types";
 import { REVEALED } from "./store";
-import { Badge, cn, FOCUS_RING, toneForType } from "./ui";
+import { Badge, cn, FOCUS_RING, SOFT_SPRING, SPRING, toneForType } from "./ui";
 
 /**
  * Ported from AmazeCC `components/custom/qbank/ExamQuestion.tsx`, made controlled
@@ -46,7 +47,11 @@ function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmark
   const answeredCorrect = mcq && answer ? isCorrectOption(question, answer) : null;
 
   return (
-    <article
+    <motion.article
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "0px 0px -40px 0px" }}
+      transition={SOFT_SPRING}
       className={cn(
         "rounded-[24px] border card-surface p-4 shadow-xs transition-colors sm:p-5",
         answeredCorrect === true ? "border-emerald-500/40" : answeredCorrect === false ? "border-red-500/40" : "border-border-strong dark:border-border-muted",
@@ -70,7 +75,8 @@ function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmark
               <RotateCcw className="h-4 w-4" />
             </button>
           )}
-          <button
+          <motion.button
+            whileTap={{ scale: 0.8 }}
             type="button"
             onClick={() => onToggleBookmark(question)}
             className={cn("rounded-lg p-1.5 hover:bg-surface-tertiary", FOCUS_RING, bookmarked ? "text-accent-ink" : "text-text-muted hover:text-text-heading")}
@@ -78,8 +84,10 @@ function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmark
             aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
             aria-pressed={bookmarked}
           >
-            <Bookmark className={cn("h-4 w-4", bookmarked && "fill-current")} />
-          </button>
+            <motion.span key={String(bookmarked)} initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 15 }} className="flex">
+              <Bookmark className={cn("h-4 w-4", bookmarked && "fill-current")} />
+            </motion.span>
+          </motion.button>
         </div>
       </header>
 
@@ -105,14 +113,17 @@ function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmark
               else cls = "border-border-muted opacity-50";
             }
             return (
-              <button
+              <motion.button
                 key={key}
+                animate={answer && picked && !correct ? { x: [0, -7, 7, -5, 5, -2, 0] } : answer && correct ? { scale: [1, 1.025, 1] } : { x: 0, scale: 1 }}
+                transition={answer && picked && !correct ? { duration: 0.42 } : SPRING}
+                whileTap={answer ? undefined : { scale: 0.98 }}
                 type="button"
                 role="radio"
                 aria-checked={picked}
                 disabled={!!answer}
                 onClick={() => onAnswer(id, key)}
-                className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all active:scale-[0.99] disabled:cursor-default", FOCUS_RING, cls)}
+                className={cn("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors duration-300 disabled:cursor-default", FOCUS_RING, cls)}
               >
                 <span
                   className={cn(
@@ -126,9 +137,19 @@ function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmark
                   <MathText value={value || ""} />
                 </span>
                 {keyboardHints && !answer && <kbd className="hidden rounded-md border border-border-muted px-1.5 font-mono text-[10px] text-text-muted sm:inline">{i + 1}</kbd>}
-                {answer && correct && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />}
-                {answer && picked && !correct && <XCircle className="h-5 w-5 shrink-0 text-red-500" />}
-              </button>
+                <AnimatePresence>
+                  {answer && correct && (
+                    <motion.span key="ok" initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
+                    </motion.span>
+                  )}
+                  {answer && picked && !correct && (
+                    <motion.span key="no" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
+                      <XCircle className="h-5 w-5 shrink-0 text-red-500" />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
             );
           })}
           {mcq && answer && !question.correct_answer && <p className="px-1 pt-1 text-xs text-text-muted">No answer key for this question yet.</p>}
@@ -137,27 +158,34 @@ function ExamQuestionBase({ question, index, answer, onAnswer, onReset, bookmark
 
       {!mcq && question.correct_answer && (
         <div className="mt-2">
+          <AnimatePresence mode="wait" initial={false}>
           {answer !== REVEALED ? (
-            <button
+            <motion.button
+              key="show"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              whileTap={{ scale: 0.96 }}
               type="button"
               onClick={() => onAnswer(id, REVEALED)}
               className={cn("inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-muted bg-surface-tertiary px-4 py-2 text-sm font-bold text-text-primary hover:bg-surface-hover dark:bg-surface", FOCUS_RING)}
             >
               <Eye className="h-4 w-4" /> Show answer
-            </button>
+            </motion.button>
           ) : (
-            <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+            <motion.div key="answer" initial={{ opacity: 0, height: 0, y: -6 }} animate={{ opacity: 1, height: "auto", y: 0 }} transition={SOFT_SPRING} className="overflow-hidden rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
               <h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Answer</h4>
               <div className="text-sm font-medium text-text-heading">
                 <MathText value={question.correct_answer} />
               </div>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
       )}
 
       {paperTitle && <p className="mt-4 truncate border-t border-border-muted pt-3 text-[11px] font-medium text-text-muted">From: {paperTitle}</p>}
-    </article>
+    </motion.article>
   );
 }
 

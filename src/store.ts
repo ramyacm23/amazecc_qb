@@ -14,7 +14,9 @@ export function useStored<T>(key: string, initial: T): [T, (next: T | ((prev: T)
 
   const [value, setValue] = useState<T>(read);
 
-  useEffect(() => setValue(read()), [read]);
+  useEffect(() => {
+    setValue(read());
+  }, [read]);
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => e.key === key && setValue(read());
@@ -73,3 +75,21 @@ export const BOOKMARKS_KEY = "qb:bookmarks";
 export const RECENT_KEY = "qb:recent";
 export const STARRED_KEY = "qb:starred";
 export const REVEALED = "REVEALED";
+
+/* ─── My courses & submissions ─── */
+
+export type CourseStatus = "current" | "completed";
+/** code → status. Kept locally; the main AmazeCC app derives this from VTOP. */
+export const MY_COURSES_KEY = "qb:myCourses";
+
+export interface Submission {
+  courseCode: string;
+  title: string;
+  paperType: string;
+  examSemester: string;
+  examYear: string;
+  fileUrl: string;
+  at: number;
+  sourceId?: string;
+}
+export const SUBMISSIONS_KEY = "qb:submissions";

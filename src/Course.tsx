@@ -1,31 +1,39 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, ExternalLink, FileText, Share2, Star } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { BookOpen, ExternalLink, FileText, Share2, Star, UploadCloud } from "lucide-react";
 import Practice from "./Practice";
+import { UploadButton } from "./Home";
 import { getPapers, getQuestions } from "./api";
+import { courseTitle } from "./catalogue";
 import type { QBankPaper, QBankQuestion } from "./types";
-import { answersKey, type Answers, useStored } from "./store";
-import { Badge, ChipTabs, cn, EmptyPanel, ErrorBanner, ICON_WELL, IconButton, LIST_SHELL, ListSkeleton, MICRO_LABEL, PageShell, SegmentedControl, TONE, toneForType } from "./ui";
+import { answersKey, type Answers, type CourseStatus, useStored } from "./store";
+import { Badge, ChipTabs, cn, EmptyPanel, ErrorBanner, ICON_WELL, IconButton, LIST_SHELL, ListSkeleton, MICRO_LABEL, PageShell, SegmentedControl, SOFT_SPRING, TONE, toneForType } from "./ui";
 
 type Tab = "papers" | "questions";
+type Mine = "none" | CourseStatus;
 
 /** Cache per session so going back and forth between courses is instant. */
 const cache = new Map<string, { papers: QBankPaper[]; questions: QBankQuestion[] }>();
 
 export default function Course({
   code,
-  subtitle,
   onBack,
   starred,
   onToggleStar,
+  status,
+  onSetStatus,
+  onUpload,
   bookmarks,
   onToggleBookmark,
   toast,
 }: {
   code: string;
-  subtitle?: string;
   onBack: () => void;
   starred: boolean;
   onToggleStar: () => void;
+  status?: CourseStatus;
+  onSetStatus: (s: CourseStatus | null) => void;
+  onUpload: () => void;
   bookmarks: Record<string, unknown>;
   onToggleBookmark: (q: QBankQuestion) => void;
   toast: (m: string) => void;
@@ -89,16 +97,27 @@ export default function Course({
     }
   };
 
+  const mine: Mine = status ?? "none";
+  const setMine = (m: Mine) => {
+    onSetStatus(m === "none" ? null : m);
+    toast(m === "none" ? `Removed ${code} from your courses` : m === "current" ? `${code} added to this semester` : `${code} marked completed`);
+  };
+
   return (
     <PageShell
-      eyebrow="Question Bank"
-      title={code}
-      subtitle={data ? `${papers.length} paper${papers.length === 1 ? "" : "s"} · ${questions.length} question${questions.length === 1 ? "" : "s"}` : subtitle}
+      eyebrow={<span className="font-mono font-black tracking-wide">{code}</span>}
+      title={courseTitle(code) ?? code}
+      subtitle={data ? `${papers.length} paper${papers.length === 1 ? "" : "s"} · ${questions.length} question${questions.length === 1 ? "" : "s"}` : "Loading…"}
       onBack={onBack}
       actions={
         <>
+          <IconButton label="Upload a paper for this course" onClick={onUpload}>
+            <UploadCloud />
+          </IconButton>
           <IconButton label={starred ? "Unstar course" : "Star course"} onClick={onToggleStar} active={starred}>
-            <Star className={starred ? "fill-amber-400 text-amber-400" : ""} />
+            <motion.span key={String(starred)} initial={{ scale: 0.4, rotate: -60 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 15 }} className="flex">
+              <Star className={starred ? "fill-amber-400 text-amber-400" : ""} />
+            </motion.span>
           </IconButton>
           <IconButton label="Share" onClick={share}>
             <Share2 />
@@ -106,30 +125,58 @@ export default function Course({
         </>
       }
     >
-      <SegmentedControl
-        className="max-w-md"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "papers", label: <><FileText className="h-3.5 w-3.5" /> Papers {data && `(${papers.length})`}</> },
-          { value: "questions", label: <><BookOpen className="h-3.5 w-3.5" /> Practice {data && `(${questions.length})`}</> },
-        ]}
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SegmentedControl
+          className="w-full sm:max-w-sm"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "papers", label: <><FileText className="h-3.5 w-3.5" /> Papers {data && `(${papers.length})`}</> },
+            { value: "questions", label: <><BookOpen className="h-3.5 w-3.5" /> Questions {data && `(${questions.length})`}</> },
+          ]}
+        />
+        <div className="flex items-center gap-2">
+          <span className={cn(MICRO_LABEL, "shrink-0")}>My course</span>
+          <SegmentedControl
+            className="flex-1 sm:w-[280px] sm:flex-none"
+            value={mine}
+            onChange={setMine}
+            options={[
+              { value: "none", label: "—" },
+              { value: "current", label: "Current" },
+              { value: "completed", label: "Completed" },
+            ]}
+          />
+        </div>
+      </div>
 
       {error && <ErrorBanner title="Couldn't load this course" message={error} onRetry={load} />}
 
       {loading ? (
         <ListSkeleton rows={4} />
-      ) : !data ? null : tab === "papers" ? (
-        <Papers papers={papers} />
-      ) : (
-        <Practice questions={questions} answers={answers} setAnswers={setAnswers} bookmarks={bookmarks} onToggleBookmark={(q) => onToggleBookmark({ ...q, course_code: code } as QBankQuestion)} paperTitles={paperTitles} />
+      ) : !data ? null : (
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={tab} initial={{ opacity: 0, x: tab === "papers" ? -16 : 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: tab === "papers" ? 16 : -16 }} transition={{ duration: 0.18 }}>
+            {tab === "papers" ? (
+              <Papers papers={papers} onUpload={onUpload} />
+            ) : (
+              <Practice
+                questions={questions}
+                answers={answers}
+                setAnswers={setAnswers}
+                bookmarks={bookmarks}
+                onToggleBookmark={(q) => onToggleBookmark({ ...q, course_code: code } as QBankQuestion)}
+                paperTitles={paperTitles}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       )}
     </PageShell>
   );
 }
 
-function Papers({ papers }: { papers: QBankPaper[] }) {
+function Papers({ papers, onUpload }: { papers: QBankPaper[]; onUpload: () => void }) {
   const [type, setType] = useState("all");
   const types = useMemo(() => [...new Set(papers.map((p) => p.source_type).filter(Boolean))].sort(), [papers]);
 
@@ -145,27 +192,29 @@ function Papers({ papers }: { papers: QBankPaper[] }) {
   }, [papers, type]);
 
   if (papers.length === 0) {
-    return <EmptyPanel icon={<FileText className="h-6 w-6" />} title="No papers yet for this course" description="Papers are uploaded and moderated through the AmazeCC app." />;
+    return <EmptyPanel icon={<FileText className="h-6 w-6" />} title="No papers yet for this course" description="Be the first to upload one." action={<UploadButton onClick={onUpload} />} />;
   }
 
+  let row = 0;
   return (
     <div className="space-y-5">
-      {types.length > 1 && (
-        <ChipTabs value={type} onChange={setType} options={[{ value: "all", label: "All" }, ...types.map((t) => ({ value: t, label: `${t} · ${papers.filter((p) => p.source_type === t).length}` }))]} />
-      )}
+      {types.length > 1 && <ChipTabs value={type} onChange={setType} options={[{ value: "all", label: "All" }, ...types.map((t) => ({ value: t, label: `${t} · ${papers.filter((p) => p.source_type === t).length}` }))]} />}
       {groups.map(([year, list]) => (
         <section key={year} className="space-y-2.5">
           <p className={cn(MICRO_LABEL, "px-1")}>{year}</p>
           <div className={LIST_SHELL}>
             {list.map((p) => (
-              <a
+              <motion.a
                 key={p.source_id}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...SOFT_SPRING, delay: row++ * 0.035 }}
                 href={p.file_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent dark:hover:bg-surface-hover/40"
+                className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent dark:hover:bg-surface-hover/40"
               >
-                <div className={cn(ICON_WELL, TONE[toneForType(p.source_type)])}>
+                <div className={cn(ICON_WELL, "transition-transform group-hover:scale-110 group-hover:-rotate-6", TONE[toneForType(p.source_type)])}>
                   <FileText className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -177,8 +226,8 @@ function Papers({ papers }: { papers: QBankPaper[] }) {
                     </span>
                   </div>
                 </div>
-                <ExternalLink className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </a>
+                <ExternalLink className="h-4 w-4 shrink-0 text-text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-ink" />
+              </motion.a>
             ))}
           </div>
         </section>

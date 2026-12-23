@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, PlayCircle, RotateCcw, Search, Shuffle, Target, Trophy, X } from "lucide-react";
 import ExamQuestion, { isCorrectOption, isMcq } from "./ExamQuestion";
 import type { QBankQuestion } from "./types";
 import { type Answers, REVEALED } from "./store";
-import { ChipTabs, cn, EmptyPanel, GHOST_BUTTON, PRIMARY_BUTTON, ProgressBar, SearchField, TILE_CARD } from "./ui";
+import { ChipTabs, cn, EmptyPanel, GHOST_BUTTON, PRIMARY_BUTTON, ProgressBar, SearchField, SOFT_SPRING, TILE_CARD } from "./ui";
 
 type Filter = "all" | "mcq" | "desc" | "todo" | "wrong" | "saved";
 
@@ -49,7 +50,9 @@ export default function Practice({ questions, answers, setAnswers, bookmarks, on
   // Status filters (unattempted / wrong) read a snapshot taken when the filter
   // changes, so a card doesn't vanish the moment you answer it.
   const [snapshot, setSnapshot] = useState(answers);
-  useEffect(() => setSnapshot(answers), [filter, questions]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setSnapshot(answers);
+  }, [filter, questions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
@@ -258,7 +261,14 @@ function QuizMode({
   paperTitles: Map<string, string>;
   onExit: () => void;
 }) {
-  const [i, setI] = useState(() => Math.max(0, questions.findIndex((q) => !answers[q.question_id])));
+  const [i, setIRaw] = useState(() => Math.max(0, questions.findIndex((q) => !answers[q.question_id])));
+  const dir = useRef(1);
+  const setI = (f: (x: number) => number) =>
+    setIRaw((x) => {
+      const n = f(x);
+      dir.current = n >= x ? 1 : -1;
+      return n;
+    });
   const done = i >= questions.length;
   const q = questions[Math.min(i, questions.length - 1)];
 
@@ -283,7 +293,10 @@ function QuizMode({
     return () => removeEventListener("keydown", onKey);
   }, [questions, q, done, answers, onAnswer, onExit]);
 
-  useEffect(() => scrollTo({ top: 0, behavior: "smooth" }), [i]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise from scrollTo, which React would treat as a cleanup.
+    void scrollTo({ top: 0, behavior: "smooth" });
+  }, [i]);
 
   const mcqs = questions.filter(isMcq);
   const right = mcqs.filter((x) => answers[x.question_id] && isCorrectOption(x, answers[x.question_id])).length;
@@ -304,10 +317,11 @@ function QuizMode({
       </div>
 
       {done ? (
-        <div className={cn(TILE_CARD, "flex flex-col items-center py-10 text-center animate-fade-up")}>
-          <div className="flex h-16 w-16 items-center justify-center rounded-[24px] border border-amber-500/20 bg-amber-500/10 text-amber-500">
+        <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={SOFT_SPRING} className={cn(TILE_CARD, "relative flex flex-col items-center py-10 text-center")}>
+          <Confetti />
+          <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 320, damping: 12, delay: 0.1 }} className="flex h-16 w-16 items-center justify-center rounded-[24px] border border-amber-500/20 bg-amber-500/10 text-amber-500">
             <Trophy className="h-8 w-8" />
-          </div>
+          </motion.div>
           <h2 className="mt-4 font-outfit text-2xl font-black text-text-heading">Set complete</h2>
           {mcqs.length > 0 ? (
             <p className="mt-1 text-sm text-text-secondary dark:text-text-muted">
@@ -317,16 +331,30 @@ function QuizMode({
             <p className="mt-1 text-sm text-text-secondary dark:text-text-muted">You went through all {questions.length} questions.</p>
           )}
           <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <button type="button" className={GHOST_BUTTON} onClick={() => setI(0)}>
+            <button type="button" className={GHOST_BUTTON} onClick={() => setI(() => 0)}>
               <ArrowLeft className="h-3.5 w-3.5" /> Review from start
             </button>
             <button type="button" className={PRIMARY_BUTTON} onClick={onExit}>
               <Target className="h-4 w-4" /> Back to list
             </button>
           </div>
-        </div>
+        </motion.div>
       ) : (
-        <div key={q.question_id} className="animate-fade-up">
+        <div className="relative overflow-hidden">
+        <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
+        <motion.div
+          key={q.question_id}
+          custom={dir.current}
+          variants={{
+            enter: (d: number) => ({ opacity: 0, x: d * 60 }),
+            center: { opacity: 1, x: 0 },
+            exit: (d: number) => ({ opacity: 0, x: d * -60 }),
+          }}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={SOFT_SPRING}
+        >
           <ExamQuestion
             question={q}
             index={i}
@@ -338,6 +366,8 @@ function QuizMode({
             paperTitle={q.source_id ? paperTitles.get(q.source_id) : undefined}
             keyboardHints
           />
+        </motion.div>
+        </AnimatePresence>
         </div>
       )}
 
@@ -354,6 +384,36 @@ function QuizMode({
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A short burst of accent-coloured confetti for finishing a set. */
+function Confetti() {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 28 }, (_, k) => ({
+        x: (Math.random() - 0.5) * 520,
+        y: -120 - Math.random() * 160,
+        r: Math.random() * 540 - 270,
+        d: Math.random() * 0.25,
+        c: ["var(--theme-accent)", "#f59e0b", "#10b981", "#ec4899", "#38bdf8"][k % 5],
+        w: 6 + Math.random() * 6,
+      })),
+    [],
+  );
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-1/2 top-24 h-0 w-0">
+      {pieces.map((p, k) => (
+        <motion.span
+          key={k}
+          className="absolute block rounded-sm"
+          style={{ width: p.w, height: p.w * 0.45, background: p.c }}
+          initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
+          animate={{ x: p.x, y: [0, p.y, p.y + 260], opacity: [1, 1, 0], rotate: p.r }}
+          transition={{ duration: 1.6, delay: p.d, ease: [0.2, 0.7, 0.4, 1] }}
+        />
+      ))}
     </div>
   );
 }
